@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SmartPark System - Colegio San Martín de Porres</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0; padding: 20px;
+    background-color: #e3f2fd;
+    color: #0d47a1;
+  }
+  h1, h2 {
+    color: #0d47a1;
+  }
+  .circuit-btn {
+    flex: 1;
+    min-width: 150px;
+    background: #1976d2;
+    color: #fff;
+    border: none;
+    padding: 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.3s;
+  }
+  .circuit-btn:hover {
+    background: #1565c0;
+  }
+  .modal {
+    display: none; 
+    position: fixed; 
+    z-index: 999; 
+    left:0; top:0; 
+    width: 100%; height: 100%; 
+    overflow:auto; 
+    background-color: rgba(0,0,0,0.5);
+  }
+  .modal-content {
+    background:#fff; 
+    margin: 5% auto; 
+    padding: 20px; 
+    border-radius: 8px; 
+    max-width: 800px; 
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  }
+  .close-btn {
+    cursor:pointer; 
+    float:right; 
+    font-size:28px; 
+    font-weight:bold; 
+    color:#444;
+  }
+  #wordSearchGrid1 {
+    display: grid;
+    grid-template-columns: repeat(12, 30px);
+    grid-template-rows: repeat(12, 30px);
+    gap: 2px;
+    justify-content: center;
+    user-select: none;
+  }
+  #wordSearchGrid1 .cell {
+    width: 30px;
+    height: 30px;
+    background: #bbdefb;
+    color: #0d47a1;
+    font-weight: 700;
+    text-align: center;
+    line-height: 30px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  #wordSearchGrid1 .cell.selected {
+    background: #64b5f6;
+    color: white;
+  }
+  #wordSearchGrid1 .cell.found {
+    background: #1e88e5;
+    color: white;
+    cursor: default;
+  }
+  #componentOptions button {
+    background: #bbdefb;
+    border: 2px solid #1976d2;
+    color: #1976d2;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.3s, color 0.3s;
+  }
+  #componentOptions button.selected {
+    background: #1976d2;
+    color: white;
+  }
+  #stepsList {
+    list-style: none;
+    padding: 0;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  #stepsList li {
+    background: #bbdefb;
+    margin: 5px 0;
+    padding: 10px;
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: grab;
+  }
+  #stepsList li.dragging {
+    opacity: 0.5;
+  }
+  button {
+    outline: none;
+  }
+</style>
+</head>
+<body>
+
+<h1>SmartPark System</h1>
+<h2>Colegio San Martín de Porres – La Serena, Coquimbo</h2>
+
+<section>
+  <h2>¿En qué consiste nuestro proyecto?</h2>
+  <p>Este sistema automatizado de estacionamiento tiene como objetivo mejorar la eficiencia, comodidad y control dentro de espacios vehiculares mediante tres circuitos distintos, cada uno diseñado para una función específica dentro del mismo sistema integrado.</p>
+</section>
+
+<section>
+  <h2>Conoce los circuitos</h2>
+  <p>Explora cada circuito a través de su minijuego correspondiente:</p>
+  <div style="display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-bottom: 2rem;">
+    <button class="circuit-btn" data-circuit="1" aria-label="Minijuego circuito 1 - Entrada y salida">
+      Circuito 1 - Entrada y salida
+    </button>
+    <button class="circuit-btn" data-circuit="2" aria-label="Minijuego circuito 2 - Señalización RGB">
+      Circuito 2 - Señalización RGB
+    </button>
+    <button class="circuit-btn" data-circuit="3" aria-label="Minijuego circuito 3 - Salida y mensajes">
+      Circuito 3 - Salida y mensajes
+    </button>
+  </div>
+
+  <div id="circuitModal" class="modal" aria-hidden="true" aria-labelledby="modalTitle" role="dialog">
+    <div class="modal-content">
+      <span class="close-btn" title="Cerrar">&times;</span>
+      <h2 id="modalTitle" style="text-align:center; color:#006064;"></h2>
+      <div id="gameContainer" style="margin-top: 1rem;">
+
+        <!-- Circuito 1: Sopa de letras -->
+        <div id="game1" style="display:none;">
+          <div id="timer1" style="font-weight:700; color:#0288d1; text-align:center; margin-bottom: 0.5rem;">Tiempo: 03:00</div>
+          <div id="wordSearchGrid1" aria-label="Sopa de letras"></div>
+          <div id="wordsList1" aria-live="polite" aria-relevant="additions" style="font-weight:600; color:#0288d1; margin-top:1rem;">Palabras a encontrar:</div>
+          <div id="scoreMsg1" style="text-align:center; margin-top: 1rem; font-weight:600; color:#004d40;"></div>
+          <div style="text-align:center; margin-top:1rem;">
+            <button id="restartBtn1" style="background:#0288d1; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600; margin-right:10px;">Volver a intentar</button>
+            <button id="closeBtn1" style="background:#004d40; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600;">Cerrar</button>
+          </div>
+        </div>
+
+        <!-- Circuito 2: Selección componentes -->
+        <div id="game2" style="display:none; text-align:center;">
+          <p style="font-weight:600; color:#1565c0;">Selecciona los componentes correctos del circuito 2 (Señalización RGB)</p>
+          <div id="componentOptions" style="display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:1rem 0;"></div>
+          <button id="checkSelectionBtn" style="background:#1565c0; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600;">Verificar selección</button>
+          <div id="resultSelection" style="margin-top:1rem; font-weight:600;"></div>
+          <div style="margin-top:1rem;">
+            <button id="restartBtn2" style="background:#1565c0; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600; margin-right:10px;">Volver a intentar</button>
+            <button id="closeBtn2" style="background:#004d40; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600;">Cerrar</button>
+          </div>
+        </div>
+
+        <!-- Circuito 3: Puzzle ordenar pasos -->
+        <div id="game3" style="display:none; text-align:center;">
+          <p style="font-weight:600; color:#1565c0;">Ordena los pasos del circuito 3 (Salida y mensajes)</p>
+          <ul id="stepsList" style="list-style:none; padding:0; max-width:500px; margin:0 auto;"></ul>
+          <button id="checkOrderBtn" style="background:#1565c0; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600; margin-top:1rem;">Verificar orden</button>
+          <div id="resultOrder" style="margin-top:1rem; font-weight:600;"></div>
+          <div style="margin-top:1rem;">
+            <button id="restartBtn3" style="background:#1565c0; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600; margin-right:10px;">Volver a intentar</button>
+            <button id="closeBtn3" style="background:#004d40; color:#fff; border:none; padding:0.5rem 1.5rem; border-radius:5px; cursor:pointer; font-weight:600;">Cerrar</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+(() => {
+  const modal = document.getElementById('circuitModal');
+  const modalTitle = document.getElementById('modalTitle');
+  const closeBtn = modal.querySelector('.close-btn');
+  const circuitButtons = document.querySelectorAll('.circuit-btn');
+
+  // --- CIRCUITO 1: Sopa de letras ---
+  const ROWS = 12, COLS = 12, TIME_LIMIT = 180;
+  let timerInterval1 = null;
+  let timeLeft1 = TIME_LIMIT;
+  let foundWords1 = new Set();
+  let isSelecting1 = false;
+  let selectionStart1 = null;
+  let selectionEnd1 = null;
+  let selectedCells1 = [];
+  let grid1 = [];
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const words1 = ["ENTRADA", "SALIDA", "SENSOR", "MOTOR", "VEHICULO", "PANTALLA", "DETECCION", "USB"];
+
+  const gridEl1 = document.getElementById('wordSearchGrid1');
+  const wordsListEl1 = document.getElementById('wordsList1');
+  const timerEl1 = document.getElementById('timer1');
+  const scoreMsgEl1 = document.getElementById('scoreMsg1');
+
+  function createEmptyGrid1(){
+    let arr = [];
+    for(let r=0; r<ROWS; r++){
+      arr[r] = [];
+      for(let c=0; c<COLS; c++){
+        arr[r][c] = "";
+      }
+    }
+    return arr;
+  }
+  function placeWords1(grid, words){
+    const directions = [[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+    for(const word of words){
+      let placed = false;
+      let attempts = 0;
+      while(!placed && attempts < 1000){
+        attempts++;
+        let dir = directions[Math.floor(Math.random()*directions.length)];
+        let row = Math.floor(Math.random()*ROWS);
+        let col = Math.floor(Math.random()*COLS);
+        let endRow = row + dir[0]*(word.length-1);
+        let endCol = col + dir[1]*(word.length-1);
+        if(endRow < 0 || endRow >= ROWS || endCol < 0 || endCol >= COLS) continue;
+        let canPlace = true;
+        for(let i=0; i<word.length; i++){
+          let r = row + dir[0]*i;
+          let c = col + dir[1]*i;
+          let cell = grid[r][c];
+          if(cell !== "" && cell !== word[i]){
+            canPlace = false;
+            break;
+          }
+        }
+        if(!canPlace) continue;
+        for(let i=0; i<word.length; i++){
+          let r = row + dir[0]*i;
+          let c = col + dir[1]*i;
+          grid[r][c] = word[i];
+        }
+        placed = true;
+      }
+    }
+  }
+  function fillEmpty1(grid){
+    for(let r=0; r<ROWS; r++){
+      for(let c=0; c<COLS; c++){
+        if(grid[r][c] === ""){
+          grid[r][c] = letters.charAt(Math.floor(Math.random()*letters.length));
+        }
+      }
+    }
+  }
+  function renderGrid1(grid){
+    gridEl1.innerHTML = "";
+    for(let r=0; r<ROWS; r++){
+      for(let c=0; c<COLS; c++){
+        let cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.textContent = grid[r][c];
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        gridEl1.appendChild(cell);
+      }
+    }
+  }
+  function renderWordsList1(){
+    wordsListEl1.innerHTML = "Palabras a encontrar: ";
+    words1.forEach(word=>{
+      let span = document.createElement("span");
+      span.textContent = word;
+      span.style.margin = "0 8px";
+      if(foundWords1.has(word)){
+        span.style.textDecoration = "line-through";
+        span.style.opacity = "0.6";
+      }
+      wordsListEl1.appendChild(span);
+    });
+  }
+  function getCellsBetween1(start,end){
+    let cells = [];
+    let r1 = parseInt(start.row), c1 = parseInt(start.col);
+    let r2 = parseInt(end.row), c2 = parseInt(end.col);
+    let dr = r2 - r1;
+    let dc = c2 - c1;
+    let length = Math.max(Math.abs(dr), Math.abs(dc));
+    if(length === 0) return [{row: r1, col: c1}];
+    let stepR = dr === 0 ? 0 : dr/Math.abs(dr);
+    let stepC = dc === 0 ? 0 : dc/Math.abs(dc);
+    if(Math.abs(dr) !== Math.abs(dc) && dr !== 0 && dc !== 0){
+      return [];
+    }
+    for(let i=0; i<=length; i++){
+      cells.push({row: r1 + stepR*i, col: c1 + stepC*i});
+    }
+    return cells;
+  }
+  function checkSelectedWord1(cells){
+    let selectedWord = cells.map(cell => grid1[cell.row][cell.col]).join("");
+    let reversedWord = selectedWord.split("").reverse().join("");
+    for(const w of words1){
+      if(!foundWords1.has(w)){
+        if(selectedWord === w || reversedWord === w){
+          return w;
+        }
+      }
+    }
+    return null;
+  }
+  function highlightCells1(cells){
+    clearSelection1();
+    selectedCells1 = [];
+    cells.forEach(({row,col})=>{
+      let cellEl = gridEl1.querySelector(`.cell[data-row='${row}'][data-col='${col}']`);
+      if(cellEl && !cellEl.classList.contains('found')){
+        cellEl.classList.add("selected");
+        selectedCells1.push(cellEl);
+      }
+    });
+  }
+  function clearSelection1(){
+    selectedCells1.forEach(cell => cell.classList.remove("selected"));
+    selectedCells1 = [];
+  }
+  function markWordFound1(word){
+    foundWords1.add(word);
+    const directions = [[-1,0],[-1,1],[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1]];
+    outerLoop:
+    for(let r=0; r<ROWS; r++){
+      for(let c=0; c<COLS; c++){
+        for(const d of directions){
+          let rr = r, cc = c;
+          let match = true;
+          for(let i=0; i<word.length; i++){
+            if(rr<0 || rr>=ROWS || cc<0 || cc>=COLS || grid1[rr][cc] !== word[i]){
+              match = false;
+              break;
+            }
+            rr += d[0];
+            cc += d[1];
+          }
+          if(match){
+            rr = r; cc = c;
+            for(let i=0; i<word.length; i++){
+              let cellEl = gridEl1.querySelector(`.cell[data-row='${rr}'][data-col='${cc}']`);
+              if(cellEl){
+                cellEl.classList.remove("selected");
+                cellEl.classList.add("found");
+              }
+              rr += d[0];
+              cc += d[1];
+            }
+            break outerLoop;
+          }
+        }
+      }
+    }
+    renderWordsList1();
+  }
+  function formatTime1(s){
+    let m = Math.floor(s/60);
+    let sec = s%60;
+    return `${m.toString().padStart(2,"0")}:${sec.toString().padStart(2,"0")}`;
+  }
+  function startTimer1(){
+    timeLeft1 = TIME_LIMIT;
+    timerEl1.textContent = `Tiempo: ${formatTime1(timeLeft1)}`;
+    timerInterval1 = setInterval(()=>{
+      timeLeft1--;
+      timerEl1.textContent = `Tiempo: ${formatTime1(timeLeft1)}`;
+      if(timeLeft1 <= 0){
+        clearInterval(timerInterval1);
+        finishGame1();
+      }
+    },1000);
+  }
+  function finishGame1(){
+    clearInterval(timerInterval1);
+    gridEl1.style.pointerEvents = "none";
+    const total = words1.length;
+    const found = foundWords1.size;
+    scoreMsgEl1.textContent = `Juego terminado. Palabras encontradas: ${found} de ${total}.`;
+  }
+  function initGame1(){
+    clearInterval(timerInterval1);
+    timeLeft1 = TIME_LIMIT;
+    foundWords1.clear();
+    grid1 = createEmptyGrid1();
+    placeWords1(grid1, words1);
+    fillEmpty1(grid1);
+    renderGrid1(grid1);
+    renderWordsList1();
+    scoreMsgEl1.textContent = "";
+    gridEl1.style.pointerEvents = "auto";
+    startTimer1();
+  }
+
+  gridEl1.addEventListener("mousedown", (e) => {
+    if(!e.target.classList.contains("cell")) return;
+    isSelecting1 = true;
+    selectionStart1 = {row: e.target.dataset.row, col: e.target.dataset.col};
+    highlightCells1([selectionStart1]);
+  });
+  gridEl1.addEventListener("mouseover", (e) => {
+    if(!isSelecting1) return;
+    if(!e.target.classList.contains("cell")) return;
+    selectionEnd1 = {row: e.target.dataset.row, col: e.target.dataset.col};
+    let cells = getCellsBetween1(selectionStart1, selectionEnd1);
+    highlightCells1(cells);
+  });
+  window.addEventListener("mouseup", (e) => {
+    if(!isSelecting1) return;
+    isSelecting1 = false;
+    if(!selectionStart1 || !selectionEnd1) {
+      clearSelection1();
+      return;
+    }
+    let cells = getCellsBetween1(selectionStart1, selectionEnd1);
+    let foundWord = checkSelectedWord1(cells);
+    if(foundWord){
+      markWordFound1(foundWord);
+      scoreMsgEl1.textContent = `¡Correcto! Encontraste la palabra "${foundWord}".`;
+      if(foundWords1.size === words1.length){
+        finishGame1();
+      }
+    } else {
+      scoreMsgEl1.textContent = `Palabra incorrecta. Intenta otra vez.`;
+      clearSelection1();
+    }
+    selectionStart1 = null;
+    selectionEnd1 = null;
+  });
+
+  // --- CIRCUITO 2: Selección de componentes ---
+  const components = [
+    {name: "LED RGB", correct: true},
+    {name: "Sensor Proximidad", correct: true},
+    {name: "Pantalla LCD", correct: false},
+    {name: "Motor", correct: false},
+    {name: "Resistencia", correct: true},
+    {name: "Buzzer", correct: false},
+    {name: "Sensor Ultrasonido", correct: false}
+  ];
+  const componentOptionsEl = document.getElementById('componentOptions');
+  const checkSelectionBtn = document.getElementById('checkSelectionBtn');
+  const resultSelection = document.getElementById('resultSelection');
+  let selectedComponents = new Set();
+
+  function renderComponentOptions(){
+    componentOptionsEl.innerHTML = "";
+    components.forEach(({name})=>{
+      let btn = document.createElement("button");
+      btn.textContent = name;
+      btn.type = "button";
+      btn.addEventListener("click", ()=>{
+        if(selectedComponents.has(name)){
+          selectedComponents.delete(name);
+          btn.classList.remove("selected");
+        } else {
+          selectedComponents.add(name);
+          btn.classList.add("selected");
+        }
+        resultSelection.textContent = "";
+      });
+      componentOptionsEl.appendChild(btn);
+    });
+  }
+  function checkSelection(){
+    let correct = true;
+    components.forEach(({name, correct: isCorrect})=>{
+      if(isCorrect && !selectedComponents.has(name)) correct = false;
+      if(!isCorrect && selectedComponents.has(name)) correct = false;
+    });
+    if(correct){
+      resultSelection.style.color = "#2e7d32";
+      resultSelection.textContent = "¡Muy bien! Seleccionaste correctamente los componentes del circuito 2.";
+    } else {
+      resultSelection.style.color = "#c62828";
+      resultSelection.textContent = "Algunos componentes están incorrectos. Intenta de nuevo.";
+    }
+  }
+  function resetSelection(){
+    selectedComponents.clear();
+    Array.from(componentOptionsEl.children).forEach(btn=>{
+      btn.classList.remove("selected");
+    });
+    resultSelection.textContent = "";
+  }
+
+  // --- CIRCUITO 3: Ordenar pasos ---
+  const stepsCorrectOrder = [
+    "El auto se acerca al sensor de salida",
+    "El sensor detecta el vehículo saliente",
+    "La pantalla LCD muestra mensaje de agradecimiento",
+    "Si no hay vehículo, se muestra mensaje de salida constante"
+  ];
+  const stepsListEl = document.getElementById('stepsList');
+  const resultOrder = document.getElementById('resultOrder');
+  let dragSrcEl = null;
+
+  function renderSteps(shuffle = true){
+    let steps = stepsCorrectOrder.slice();
+    if(shuffle){
+      for(let i=steps.length-1; i>0; i--){
+        let j = Math.floor(Math.random()*(i+1));
+        [steps[i], steps[j]] = [steps[j], steps[i]];
+      }
+    }
+    stepsListEl.innerHTML = "";
+    steps.forEach(text=>{
+      let li = document.createElement("li");
+      li.textContent = text;
+      li.draggable = true;
+
+      li.addEventListener("dragstart", (e) => {
+        dragSrcEl = e.target;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/html", e.target.innerHTML);
+        e.target.classList.add("dragging");
+      });
+      li.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+      });
+      li.addEventListener("dragenter", (e) => {
+        if(e.target.tagName === "LI" && e.target !== dragSrcEl){
+          e.target.style.borderTop = "2px solid #1976d2";
+        }
+      });
+      li.addEventListener("dragleave", (e) => {
+        if(e.target.tagName === "LI"){
+          e.target.style.borderTop = "";
+        }
+      });
+      li.addEventListener("drop", (e) => {
+        e.preventDefault();
+        if(e.target.tagName === "LI" && e.target !== dragSrcEl){
+          e.target.style.borderTop = "";
+          let nodes = Array.from(stepsListEl.children);
+          let dragIndex = nodes.indexOf(dragSrcEl);
+          let dropIndex = nodes.indexOf(e.target);
+          if(dragIndex < dropIndex){
+            stepsListEl.insertBefore(dragSrcEl, e.target.nextSibling);
+          } else {
+            stepsListEl.insertBefore(dragSrcEl, e.target);
+          }
+        }
+      });
+      li.addEventListener("dragend", (e) => {
+        e.target.classList.remove("dragging");
+        Array.from(stepsListEl.children).forEach(li=>{
+          li.style.borderTop = "";
+        });
+      });
+
+      stepsListEl.appendChild(li);
+    });
+    resultOrder.textContent = "";
+  }
+  function checkOrder(){
+    const userOrder = Array.from(stepsListEl.children).map(li=>li.textContent);
+    let correct = true;
+    for(let i=0; i<stepsCorrectOrder.length; i++){
+      if(userOrder[i] !== stepsCorrectOrder[i]){
+        correct = false;
+        break;
+      }
+    }
+    if(correct){
+      resultOrder.style.color = "#2e7d32";
+      resultOrder.textContent = "¡Perfecto! El orden es correcto.";
+    } else {
+      resultOrder.style.color = "#c62828";
+      resultOrder.textContent = "El orden es incorrecto. Intenta nuevamente.";
+    }
+  }
+
+  // --- Modal control ---
+  function openModal(circuit){
+    modal.style.display = "block";
+    modal.setAttribute("aria-hidden", "false");
+    if(circuit === "1"){
+      modalTitle.textContent = "Circuito 1 - Entrada y detección de salida";
+      document.getElementById('game1').style.display = "block";
+      document.getElementById('game2').style.display = "none";
+      document.getElementById('game3').style.display = "none";
+      initGame1();
+    } else if(circuit === "2"){
+      modalTitle.textContent = "Circuito 2 - Señalización RGB";
+      document.getElementById('game1').style.display = "none";
+      document.getElementById('game2').style.display = "block";
+      document.getElementById('game3').style.display = "none";
+      resetSelection();
+      renderComponentOptions();
+    } else if(circuit === "3"){
+      modalTitle.textContent = "Circuito 3 - Salida y mensajes";
+      document.getElementById('game1').style.display = "none";
+      document.getElementById('game2').style.display = "none";
+      document.getElementById('game3').style.display = "block";
+      renderSteps(true);
+    }
+  }
+  function closeModal(){
+    modal.style.display = "none";
+    modal.setAttribute("aria-hidden", "true");
+    clearInterval(timerInterval1);
+  }
+
+  circuitButtons.forEach(btn => {
+    btn.addEventListener("click", e => {
+      openModal(e.target.dataset.circuit);
+    });
+  });
+  closeBtn.addEventListener("click", closeModal);
+  window.addEventListener("click", e => {
+    if(e.target === modal){
+      closeModal();
+    }
+  });
+
+  // Botones circuito 1
+  document.getElementById("restartBtn1").addEventListener("click", () => {
+    initGame1();
+  });
+  document.getElementById("closeBtn1").addEventListener("click", closeModal);
+
+  // Botones circuito 2
+  checkSelectionBtn.addEventListener("click", checkSelection);
+  document.getElementById("restartBtn2").addEventListener("click", () => {
+    resetSelection();
+  });
+  document.getElementById("closeBtn2").addEventListener("click", closeModal);
+
+  // Botones circuito 3
+  document.getElementById("checkOrderBtn").addEventListener("click", checkOrder);
+  document.getElementById("restartBtn3").addEventListener("click", () => {
+    renderSteps(true);
+  });
+  document.getElementById("closeBtn3").addEventListener("click", closeModal);
+
+})();
+</script>
+
+</body>
+</html>
